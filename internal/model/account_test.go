@@ -18,7 +18,7 @@ func TestMatchAccount(t *testing.T) {
 		{"jagomain", model.AccountJagoMain, true},
 		{"jago", model.AccountJagoMain, true},
 		{" bri ", model.AccountBRI, true},
-		{"leisure", model.AccountLeisure, true},
+		{"date", model.AccountDate, true},
 		{"", model.AccountJagoMain, false},
 		{"dana", model.AccountJagoMain, false},
 	}
@@ -34,7 +34,7 @@ func TestCategoryPocket(t *testing.T) {
 	tests := map[model.Category]model.Account{
 		model.CategoryEatingOut:      model.AccountJagoMain,
 		model.CategoryTransportation: model.AccountJagoMain,
-		model.CategoryDate:           model.AccountLeisure,
+		model.CategoryDate:           model.AccountDate,
 		model.CategoryHousing:        model.AccountBills,
 		model.CategoryRecurringBills: model.AccountBills,
 		model.CategoryEducation:      model.AccountEducation,

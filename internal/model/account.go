@@ -11,7 +11,7 @@ const (
 	AccountGoPay       Account = "GoPay"
 	AccountBRI         Account = "BRI"
 	AccountCash        Account = "Cash"
-	AccountLeisure     Account = "Leisure"
+	AccountDate        Account = "Date"
 	AccountBills       Account = "Bills"
 	AccountEducation   Account = "Education"
 	AccountOrthodental Account = "Orthodental"
@@ -22,7 +22,7 @@ var allAccounts = []Account{
 	AccountGoPay,
 	AccountBRI,
 	AccountCash,
-	AccountLeisure,
+	AccountDate,
 	AccountBills,
 	AccountEducation,
 	AccountOrthodental,
@@ -55,7 +55,7 @@ func MatchAccount(s string) (Account, bool) {
 func (c Category) Pocket() Account {
 	switch c {
 	case CategoryDate:
-		return AccountLeisure
+		return AccountDate
 	case CategoryHousing, CategoryRecurringBills:
 		return AccountBills
 	case CategoryEducation:
