@@ -55,12 +55,12 @@ func TestPocketActions(t *testing.T) {
 		{Account: model.AccountJagoMain, Category: model.CategoryEatingOut, Nominal: 16000},
 		// A bill paid from GoPay: not tracked, Bills must pay GoPay back.
 		{Account: model.AccountGoPay, Category: model.CategoryRecurringBills, Description: "Gojek PLUS", Nominal: 7000},
-		// A date paid from Jago Main: Leisure must pay Jago Main back.
+		// A date paid from Jago Main: Date must pay Jago Main back.
 		{Account: model.AccountJagoMain, Category: model.CategoryDate, Description: "Kali Lereng", Nominal: 62000},
 		// Paid from its own pocket: nothing to do.
 		{Account: model.AccountEducation, Category: model.CategoryEducation, Nominal: 8000},
 		// Daily living paid from a dedicated pocket: Jago Main must pay it back.
-		{Account: model.AccountLeisure, Category: model.CategoryEatingOut, Description: "lunch", Nominal: 15000},
+		{Account: model.AccountDate, Category: model.CategoryEatingOut, Description: "lunch", Nominal: 15000},
 		// Investment has no pocket.
 		{Account: model.AccountGoPay, Category: model.CategoryInvestment, Nominal: 50000},
 	}
@@ -73,8 +73,8 @@ func TestPocketActions(t *testing.T) {
 	}
 	want := []string{
 		"move Rp 7.000 from Bills to GoPay (Gojek PLUS)",
-		"move Rp 62.000 from Leisure to Jago Main (Kali Lereng)",
-		"move Rp 15.000 from Jago Main to Leisure (lunch)",
+		"move Rp 62.000 from Date to Jago Main (Kali Lereng)",
+		"move Rp 15.000 from Jago Main to Date (lunch)",
 	}
 	if len(reminders) != len(want) {
 		t.Fatalf("reminders = %q, want %q", reminders, want)

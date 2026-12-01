@@ -73,7 +73,7 @@ Analyze this receipt or bank transaction image and extract the expense details.
 Return ONLY a valid JSON object with these exact keys:
 {
   "date": "DD/MM/YYYY, the transaction date printed on the image, never today's date",
-  "account": "one of: Jago Main, GoPay, BRI, Cash, Leisure, Bills, Education, Orthodental",
+  "account": "one of: Jago Main, GoPay, BRI, Cash, Date, Bills, Education, Orthodental",
   "expenses": [
     {
       "category": "one of: Groceries, Eating Out, Transportation, Shopping, Personal Care, Date, Hobbies & Leisure, Gifts & Donation, Others, Housing, Recurring Bills, Education, Orthodental, Investment",
@@ -97,7 +97,7 @@ On a GoPay invoice, ignore the part paid with GoPay Coins / GoPay points ("poin"
 charged to the GoPay balance ("saldo GoPay") or to another real payment source.
 Account rules: the account the money left from. GoPay app screens marked "GoPay Saldo" are GoPay; a GoPay
 transaction whose source is shown as "Jago", and Jago app screens, are Jago Main unless a Jago pocket named
-Leisure, Bills, Education or Orthodental is shown; BRImo, BRI or BRIZZI screens are BRI; a paper receipt
+Date, Bills, Education or Orthodental is shown; BRImo, BRI or BRIZZI screens are BRI; a paper receipt
 that says it was paid in cash (tunai) is Cash. When unsure, use Jago Main.
 Do not include any text outside the JSON object.`
 
