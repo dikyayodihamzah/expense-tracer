@@ -10,6 +10,7 @@ const (
 	CategoryTransportation Category = "Transportation"
 	CategoryShopping       Category = "Shopping"
 	CategoryPersonalCare   Category = "Personal Care"
+	CategoryHealth         Category = "Health"
 	CategoryDate           Category = "Date"
 	CategoryHobbiesLeisure Category = "Hobbies & Leisure"
 	CategoryGiftsDonation  Category = "Gifts & Donation"
@@ -27,6 +28,7 @@ var allCategories = []Category{
 	CategoryTransportation,
 	CategoryShopping,
 	CategoryPersonalCare,
+	CategoryHealth,
 	CategoryDate,
 	CategoryHobbiesLeisure,
 	CategoryGiftsDonation,

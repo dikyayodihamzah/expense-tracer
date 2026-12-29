@@ -47,3 +47,12 @@ func TestCategoryPocket(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchCategory_Health(t *testing.T) {
+	if got := model.MatchCategory("health"); got != model.CategoryHealth {
+		t.Errorf("MatchCategory(health) = %q", got)
+	}
+	if got := model.CategoryHealth.Pocket(); got != model.AccountJagoMain {
+		t.Errorf("Health pocket = %q, want Jago Main", got)
+	}
+}

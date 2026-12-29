@@ -39,7 +39,7 @@ After a photo or `/add`, the bot shows the details with **Save**, **Cancel**, **
 
 ## Supported Categories
 
-`Groceries` · `Eating Out` · `Transportation` · `Shopping` · `Personal Care` · `Date` · `Hobbies & Leisure` · `Gifts & Donation` · `Others` · `Housing` · `Recurring Bills` · `Education` · `Orthodental` · `Investment`
+`Groceries` · `Eating Out` · `Transportation` · `Shopping` · `Personal Care` · `Health` · `Date` · `Hobbies & Leisure` · `Gifts & Donation` · `Others` · `Housing` · `Recurring Bills` · `Education` · `Orthodental` · `Investment`
 
 ## Vision Providers
 

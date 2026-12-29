@@ -76,7 +76,7 @@ Return ONLY a valid JSON object with these exact keys:
   "account": "one of: Jago Main, GoPay, BRI, Cash, Date, Bills, Education, Orthodental",
   "expenses": [
     {
-      "category": "one of: Groceries, Eating Out, Transportation, Shopping, Personal Care, Date, Hobbies & Leisure, Gifts & Donation, Others, Housing, Recurring Bills, Education, Orthodental, Investment",
+      "category": "one of: Groceries, Eating Out, Transportation, Shopping, Personal Care, Health, Date, Hobbies & Leisure, Gifts & Donation, Others, Housing, Recurring Bills, Education, Orthodental, Investment",
       "description": "merchant name plus the items in this group, short",
       "nominal": <integer amount in IDR, no currency symbol>
     }
@@ -86,7 +86,7 @@ Grouping rules: if the items on the image belong to different categories, return
 with that category's items summed. Example: a supermarket receipt with peanuts, milk and detergent becomes
 Groceries (peanuts and milk) and Shopping (detergent). If everything belongs to one category, return a single entry.
 Category hints: Groceries is food and drink to take home; Eating Out is a meal or snack bought ready to eat;
-Housing is rent, mess dues, electricity/PLN tokens, internet and water; Recurring Bills is fixed monthly costs:
+Housing is rent, mess dues, electricity/PLN tokens, internet and water; Health is doctor, clinic, pharmacy, medicine and vitamins (dental and braces are Orthodental); Recurring Bills is fixed monthly costs:
 phone credit, data packages, gym and app subscriptions, and bank, admin or ATM fees; Others is anything that fits nowhere else.
 Date rules: convert whatever format is printed (e.g. "17 Okt 2026", "17-10-26", "2026-10-17 18:42") to DD/MM/YYYY.
 The day always comes before the month. Always output a 4-digit year; a 2-digit year means 20YY.
