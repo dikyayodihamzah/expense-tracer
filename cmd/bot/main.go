@@ -12,7 +12,6 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/dikyayodihamzah/expense-tracer/internal/gauth"
-	"github.com/dikyayodihamzah/expense-tracer/internal/model"
 	"github.com/dikyayodihamzah/expense-tracer/internal/pkg/utils"
 	"github.com/dikyayodihamzah/expense-tracer/internal/sheets"
 	"github.com/dikyayodihamzah/expense-tracer/internal/telegram"
@@ -32,7 +31,7 @@ func main() {
 	spreadsheetID := utils.MustEnv("SPREADSHEET_ID")
 	sheetName := os.Getenv("SHEET_NAME")
 	if sheetName == "" {
-		sheetName = "Transaction 2026"
+		sheetName = "Transaction 2027"
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -59,13 +58,6 @@ func main() {
 		log.Fatalf("failed to create vision provider: %v", err)
 	}
 
-	// The pocket tracker's typed-in "Used" cells; override when the table moves.
-	pocketCells := map[model.Account]string{
-		model.AccountBRI:   envOr("POCKET_CELL_BRI", "Monthly Expense!J4"),
-		model.AccountCash:  envOr("POCKET_CELL_CASH", "Monthly Expense!J5"),
-		model.AccountGoPay: envOr("POCKET_CELL_GOPAY", "Monthly Expense!J8"),
-	}
-
 	// Rows from the first pocket group down; reading stops at the "Total" row.
 	pocketTable := envOr("POCKET_TABLE", "Monthly Expense!F3:K40")
 
@@ -77,7 +69,15 @@ func main() {
 		}
 	}
 
-	ctrl := telegram.New(bot, sheetsClient, vp, pocketCells, pocketTable, reminderChatID)
+	// Telegram user ID of the wife; her expenses default to the Nikah Card account.
+	var wifeUserID int64
+	if v := os.Getenv("WIFE_USER_ID"); v != "" {
+		if wifeUserID, err = strconv.ParseInt(v, 10, 64); err != nil {
+			log.Fatalf("invalid WIFE_USER_ID %q: %v", v, err)
+		}
+	}
+
+	ctrl := telegram.New(bot, sheetsClient, vp, pocketTable, reminderChatID, wifeUserID)
 	ctrl.Run(ctx)
 
 	log.Println("bot stopped")

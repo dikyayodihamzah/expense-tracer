@@ -9,18 +9,18 @@ A Telegram bot that logs personal expenses to Google Sheets. Send a receipt phot
 - **Daily summary** — `/today` lists every expense recorded today with a total
 - **Monthly summary** — `/summary` breaks spending down by category for the current month
 - **Budget tracking** — `/budget` shows cumulative spend vs. budget for the current day
-- **Billed account** — every expense records where it was paid from (detected from the screenshot, Jago Main when unsure; `/add` defaults to Cash); GoPay, BRI and cash spending is added to the pocket tracker automatically
+- **Billed account** — every expense records where it was paid from (detected from the screenshot, Jago Main when unsure; `/add` defaults to Cash); the pocket tracker computes each pocket's "Used" from this Account column
 
 ## Bot Commands
 
 | Command | Description |
 |---|---|
 | `/add <description> <nominal> <category> [DD/MM/YYYY]` | Log an expense manually; omit the date for today |
-| `/today` | Show today's expenses and total |
-| `/summary` | Show this month's category breakdown |
+| `/today` | Show today's expenses and total (household; `/today me` for only yours) |
+| `/summary` | Show this month's category breakdown (`/summary me` for only yours) |
 | `/budget` | Show cumulative budget progress for today |
 | `/left` | Show the living budget left this month and the per-day allowance |
-| `/recent` | Show the last 10 expenses |
+| `/recent` | Show the last 10 expenses with who spent (`/recent me` for only yours) |
 | `/pockets` | Show each pocket's balance left, used and top-up from the pocket tracker |
 | _(send a photo)_ | Extract expense from a receipt image |
 
@@ -31,11 +31,13 @@ A Telegram bot that logs personal expenses to Google Sheets. Send a receipt phot
 /add ojek 8000 Transportation @gopay
 ```
 
-After a photo or `/add`, the bot shows the details with **Save**, **Cancel**, **Edit category** and **Edit account** buttons.
+After a photo or `/add`, the bot shows the details with **Save**, **Cancel**, **Edit category** and **Edit account** and **Edit person** buttons.
 
-**Accounts:** `@jagomain` · `@gopay` · `@bri` · `@cash` (default for `/add`) · `@date` · `@bills` · `@education` · `@orthodental`. The bot detects the account from the screenshot when it can.
+**Accounts:** `@jagomain` · `@gopay` · `@bri` · `@cash` (default for `/add`) · `@date` · `@bills` · `@education` · `@orthodental` · `@nikahcard`. The bot detects the account from the screenshot when it can.
 
-**Pocket tracker:** daily-living spending paid with GoPay, BRI or cash is added to that account's "Used" cell (`+amount` appended to the cell's formula). An expense paid from an account other than the pocket that budgets it (e.g. a bill paid with GoPay, a date paid from Jago Main) is not added; the bot replies with the transfer to make instead.
+**Household:** every expense also records a Person (Diky, Wife or Joint). The Telegram user set in `WIFE_USER_ID` is Wife and defaults to the Nikah Card account; everyone else is Diky and defaults to Cash for `/add`. Use **Edit person** for Joint expenses.
+
+**Pocket tracker:** nothing is written to it by the bot. Each pocket's "Used" is computed by the sheet from the Account column; money moved between pockets by hand goes in the `Transfers` sheet.
 
 ## Supported Categories
 
@@ -85,10 +87,10 @@ cp .env.example .env
 
 The bot expects two sheets:
 
-*Transaction sheet* (default name: `Transaction 2026`) — columns A–F:
+*Transaction sheet* (default name: `Transaction 2027`) — columns A–H:
 
-| A (Timestamp) | B (Date) | C (Month) | D (Category) | E (Description) | F (Nominal) |
-|---|---|---|---|---|---|
+| A (Timestamp) | B (Date) | C (Month) | D (Category) | E (Description) | F (Nominal) | G (Account) | H (Person) |
+|---|---|---|---|---|---|---|---|
 
 *Budget sheet* — named `Monthly Expense`, columns A–D:
 
@@ -105,11 +107,9 @@ The bot expects two sheets:
 | `VISION_PROVIDER` | no | auto | `claude`, `claude-cli`, `openai`, or `gcloud` |
 | `ANTHROPIC_API_KEY` | if claude | — | Anthropic API key |
 | `OPENAI_API_KEY` | if openai | — | OpenAI API key |
-| `SHEET_NAME` | no | `Transaction 2026` | Name of the transaction sheet |
-| `POCKET_CELL_BRI` | no | `Monthly Expense!J4` | Pocket tracker cell for BRI spending |
-| `POCKET_CELL_CASH` | no | `Monthly Expense!J5` | Pocket tracker cell for cash spending |
-| `POCKET_CELL_GOPAY` | no | `Monthly Expense!J8` | Pocket tracker cell for GoPay spending |
+| `SHEET_NAME` | no | `Transaction 2027` | Name of the transaction sheet |
 | `POCKET_TABLE` | no | `Monthly Expense!F3:K40` | Pocket tracker range read by `/pockets` (stops at the Total row) |
+| `WIFE_USER_ID` | no | — | Telegram user ID of the wife; her expenses are Person Wife and default to Nikah Card |
 | `REMINDER_CHAT_ID` | no | — | Telegram chat that gets the month-end checklist at 20:00 WIB on the last day of the month |
 
 ## Running

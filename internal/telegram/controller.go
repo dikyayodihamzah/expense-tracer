@@ -22,25 +22,25 @@ type Controller struct {
 	bot    *tgbotapi.BotAPI
 	sheets *sheets.Client
 	vision vision.Provider
-	// pocketCells maps a tracked account to its "Used" cell in the pocket tracker.
-	pocketCells map[model.Account]string
 	// pocketTable is the pocket tracker range read by /pockets.
 	pocketTable string
 	// reminderChatID receives the month-end checklist; 0 disables it.
 	reminderChatID int64
+	// wifeUserID is the Telegram user whose expenses are Wife's; everyone else is Diky.
+	wifeUserID int64
 
 	mu             sync.Mutex
 	pendingExpense map[int64][]*model.Expense
 }
 
-func New(bot *tgbotapi.BotAPI, sc *sheets.Client, vp vision.Provider, pocketCells map[model.Account]string, pocketTable string, reminderChatID int64) *Controller {
+func New(bot *tgbotapi.BotAPI, sc *sheets.Client, vp vision.Provider, pocketTable string, reminderChatID, wifeUserID int64) *Controller {
 	return &Controller{
 		bot:            bot,
 		sheets:         sc,
 		vision:         vp,
-		pocketCells:    pocketCells,
 		pocketTable:    pocketTable,
 		reminderChatID: reminderChatID,
+		wifeUserID:     wifeUserID,
 		pendingExpense: make(map[int64][]*model.Expense),
 	}
 }
@@ -69,11 +69,11 @@ func (tc *Controller) HandleUpdate(ctx context.Context, update tgbotapi.Update) 
 
 	switch msg.Command() {
 	case "add":
-		tc.handleAdd(ctx, chatID, msg.CommandArguments())
+		tc.handleAdd(ctx, msg, msg.CommandArguments())
 	case "today":
-		tc.handleToday(ctx, chatID)
+		tc.handleToday(ctx, chatID, tc.viewOf(msg))
 	case "summary":
-		tc.handleSummary(ctx, chatID)
+		tc.handleSummary(ctx, chatID, tc.viewOf(msg))
 	case "budget":
 		tc.handleBudget(ctx, chatID)
 	case "pockets":
@@ -81,8 +81,25 @@ func (tc *Controller) HandleUpdate(ctx context.Context, update tgbotapi.Update) 
 	case "left":
 		tc.handleLeft(ctx, chatID)
 	case "recent":
-		tc.handleRecent(ctx, chatID)
+		tc.handleRecent(ctx, chatID, tc.viewOf(msg))
 	}
+}
+
+// personOf maps a Telegram user to whose expenses they enter.
+func (tc *Controller) personOf(u *tgbotapi.User) model.Person {
+	if u != nil && tc.wifeUserID != 0 && u.ID == tc.wifeUserID {
+		return model.PersonWife
+	}
+	return model.PersonDiky
+}
+
+// viewOf is who a read command shows: everyone by default, only the sender's own
+// expenses after "/today me".
+func (tc *Controller) viewOf(msg *tgbotapi.Message) model.Person {
+	if strings.EqualFold(strings.TrimSpace(msg.CommandArguments()), "me") {
+		return tc.personOf(msg.From)
+	}
+	return ""
 }
 
 func (tc *Controller) handlePhoto(ctx context.Context, msg *tgbotapi.Message) {
@@ -113,7 +130,14 @@ func (tc *Controller) handlePhoto(ctx context.Context, msg *tgbotapi.Message) {
 		return
 	}
 
+	person := tc.personOf(msg.From)
 	for _, e := range es {
+		e.Person = person
+		// The vision fallback for an unrecognised source is Jago Main; the wife has no
+		// such account, so her unrecognised payments are from the Nikah Card.
+		if person == model.PersonWife && (e.Account == "" || e.Account == model.AccountJagoMain) {
+			e.Account = model.AccountNikahCard
+		}
 		if err := expense.FillExpenseMeta(e, time.Now()); err != nil {
 			log.Printf("[handlePhoto] chatID=%d: fill expense meta: %v", chatID, err)
 			tc.reply(chatID, "❌ Invalid date in parsed expense: "+err.Error())
@@ -127,9 +151,10 @@ func (tc *Controller) handlePhoto(ctx context.Context, msg *tgbotapi.Message) {
 	tc.showConfirmation(chatID, 0, es)
 }
 
-func (tc *Controller) handleAdd(ctx context.Context, chatID int64, args string) {
+func (tc *Controller) handleAdd(ctx context.Context, msg *tgbotapi.Message, args string) {
+	chatID := msg.Chat.ID
 	if strings.TrimSpace(args) == "" {
-		tc.reply(chatID, "Usage: /add <description> <nominal> <category> [@account] [DD/MM/YYYY]\nExample: /add makan siang 35000 Eating Out\nPaid with GoPay: /add ojek 8000 Transportation @gopay\nWith date: /add makan siang 35000 Eating Out 17/10/2026 (no date = today, no account = Cash)")
+		tc.reply(chatID, "Usage: /add <description> <nominal> <category> [@account] [DD/MM/YYYY]\nExample: /add makan siang 35000 Eating Out\nPaid with GoPay: /add ojek 8000 Transportation @gopay\nWith date: /add makan siang 35000 Eating Out 17/10/2026 (no date = today, no account = Cash, or Nikah Card for the wife)")
 		return
 	}
 
@@ -140,6 +165,13 @@ func (tc *Controller) handleAdd(ctx context.Context, chatID int64, args string) 
 		return
 	}
 
+	e.Person = tc.personOf(msg.From)
+	if e.Account == "" {
+		e.Account = model.AccountCash
+		if e.Person == model.PersonWife {
+			e.Account = model.AccountNikahCard
+		}
+	}
 	if err := expense.FillExpenseMeta(e, time.Now()); err != nil {
 		log.Printf("[handleAdd] chatID=%d: fill expense meta: %v", chatID, err)
 		tc.reply(chatID, "❌ "+err.Error())
@@ -153,7 +185,7 @@ func (tc *Controller) handleAdd(ctx context.Context, chatID int64, args string) 
 	tc.showConfirmation(chatID, 0, es)
 }
 
-func (tc *Controller) handleToday(ctx context.Context, chatID int64) {
+func (tc *Controller) handleToday(ctx context.Context, chatID int64, view model.Person) {
 	rows, err := tc.sheets.ReadTransactions(ctx)
 	if err != nil {
 		log.Printf("[handleToday] chatID=%d: read transactions: %v", chatID, err)
@@ -161,10 +193,10 @@ func (tc *Controller) handleToday(ctx context.Context, chatID int64) {
 		return
 	}
 	today := time.Now().Format("02/01/2006")
-	tc.replyMarkdown(chatID, expense.FormatToday(rows, today))
+	tc.replyMarkdown(chatID, expense.FormatToday(expense.ByPerson(rows, view), today))
 }
 
-func (tc *Controller) handleSummary(ctx context.Context, chatID int64) {
+func (tc *Controller) handleSummary(ctx context.Context, chatID int64, view model.Person) {
 	rows, err := tc.sheets.ReadTransactions(ctx)
 	if err != nil {
 		log.Printf("[handleSummary] chatID=%d: read transactions: %v", chatID, err)
@@ -172,7 +204,7 @@ func (tc *Controller) handleSummary(ctx context.Context, chatID int64) {
 		return
 	}
 	month := time.Now().Format("January")
-	tc.replyMarkdown(chatID, expense.FormatSummary(rows, month))
+	tc.replyMarkdown(chatID, expense.FormatSummary(expense.ByPerson(rows, view), month))
 }
 
 func (tc *Controller) handleBudget(ctx context.Context, chatID int64) {
@@ -205,14 +237,14 @@ func (tc *Controller) handleLeft(ctx context.Context, chatID int64) {
 	tc.replyMarkdown(chatID, expense.FormatLeft(rows, time.Now().In(wib)))
 }
 
-func (tc *Controller) handleRecent(ctx context.Context, chatID int64) {
+func (tc *Controller) handleRecent(ctx context.Context, chatID int64, view model.Person) {
 	rows, err := tc.sheets.ReadTransactions(ctx)
 	if err != nil {
 		log.Printf("[handleRecent] chatID=%d: read transactions: %v", chatID, err)
 		tc.reply(chatID, "❌ Failed to read transactions: "+err.Error())
 		return
 	}
-	tc.reply(chatID, expense.FormatRecent(rows, 10))
+	tc.reply(chatID, expense.FormatRecent(expense.ByPerson(rows, view), 10))
 }
 
 func (tc *Controller) handleCallback(ctx context.Context, cb *tgbotapi.CallbackQuery) {
@@ -273,6 +305,23 @@ func (tc *Controller) handleCallback(ctx context.Context, cb *tgbotapi.CallbackQ
 		tc.mu.Unlock()
 		tc.showConfirmation(chatID, msgID, es)
 
+	case "editper":
+		tc.edit(chatID, msgID, "👤 Whose expense:", personKeyboard())
+
+	case "setper":
+		k, err := strconv.Atoi(arg)
+		ps := model.AllPersons()
+		if err != nil || k < 0 || k >= len(ps) {
+			tc.reply(chatID, "That expense is no longer pending. Please submit again.")
+			return
+		}
+		tc.mu.Lock()
+		for _, e := range es {
+			e.Person = ps[k]
+		}
+		tc.mu.Unlock()
+		tc.showConfirmation(chatID, msgID, es)
+
 	case "editacc":
 		tc.edit(chatID, msgID, "💳 Paid from:", accountKeyboard())
 
@@ -293,7 +342,8 @@ func (tc *Controller) handleCallback(ctx context.Context, cb *tgbotapi.CallbackQ
 	}
 }
 
-// save appends es to the sheet, then updates the pocket tracker for what was saved.
+// save appends es to the sheet. The pocket tracker needs no update: its "Used"
+// column is computed from the Account column.
 func (tc *Controller) save(ctx context.Context, chatID int64, es []*model.Expense) {
 	tc.mu.Lock()
 	delete(tc.pendingExpense, chatID)
@@ -306,35 +356,12 @@ func (tc *Controller) save(ctx context.Context, chatID int64, es []*model.Expens
 			tc.mu.Lock()
 			tc.pendingExpense[chatID] = es[i:]
 			tc.mu.Unlock()
-			lines := append([]string{fmt.Sprintf("❌ Failed to save %q (%d of %d saved): %v", e.Description, i, len(es), err)},
-				tc.applyPockets(ctx, chatID, es[:i])...)
-			tc.reply(chatID, strings.Join(lines, "\n"))
+			tc.reply(chatID, fmt.Sprintf("❌ Failed to save %q (%d of %d saved): %v", e.Description, i, len(es), err))
 			tc.showConfirmation(chatID, 0, es[i:])
 			return
 		}
 	}
-	lines := append([]string{expense.FormatSaved(es)}, tc.applyPockets(ctx, chatID, es)...)
-	tc.reply(chatID, strings.Join(lines, "\n"))
-}
-
-// applyPockets adds saved daily-living spending to the pocket tracker and returns
-// the lines to report: tracker updates and the transfers still to do by hand.
-func (tc *Controller) applyPockets(ctx context.Context, chatID int64, saved []*model.Expense) []string {
-	adds, reminders := expense.PocketActions(saved)
-	var lines []string
-	for _, acc := range model.AllAccounts() {
-		amount, cell := adds[acc], tc.pocketCells[acc]
-		if amount == 0 || cell == "" {
-			continue
-		}
-		if err := tc.sheets.AddToCell(ctx, cell, amount); err != nil {
-			log.Printf("[applyPockets] chatID=%d: add to %s: %v", chatID, cell, err)
-			lines = append(lines, fmt.Sprintf("⚠️ Could not update the %s tracker (%s): add Rp %s by hand", acc, cell, utils.FormatNominal(amount)))
-			continue
-		}
-		lines = append(lines, fmt.Sprintf("📊 %s tracker +Rp %s", acc, utils.FormatNominal(amount)))
-	}
-	return append(lines, reminders...)
+	tc.reply(chatID, expense.FormatSaved(es))
 }
 
 // showConfirmation sends the pending expenses with their action buttons, or redraws
@@ -349,6 +376,9 @@ func (tc *Controller) showConfirmation(chatID int64, msgID int, es []*model.Expe
 		tgbotapi.NewInlineKeyboardRow(
 			tgbotapi.NewInlineKeyboardButtonData("🗂 Edit category", "editcat"),
 			tgbotapi.NewInlineKeyboardButtonData("💳 Edit account", "editacc"),
+		),
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("👤 Edit person", "editper"),
 		),
 	)
 	if msgID != 0 {
@@ -406,6 +436,14 @@ func accountKeyboard() tgbotapi.InlineKeyboardMarkup {
 	return withBack(pairs(buttons))
 }
 
+func personKeyboard() tgbotapi.InlineKeyboardMarkup {
+	var buttons []tgbotapi.InlineKeyboardButton
+	for k, p := range model.AllPersons() {
+		buttons = append(buttons, tgbotapi.NewInlineKeyboardButtonData(string(p), fmt.Sprintf("setper:%d", k)))
+	}
+	return withBack(pairs(buttons))
+}
+
 // pairs lays buttons out two per row.
 func pairs(buttons []tgbotapi.InlineKeyboardButton) [][]tgbotapi.InlineKeyboardButton {
 	var rows [][]tgbotapi.InlineKeyboardButton
@@ -440,11 +478,11 @@ func (tc *Controller) Run(ctx context.Context) {
 	// Lists the commands in Telegram's "/" menu.
 	if _, err := tc.bot.Request(tgbotapi.NewSetMyCommands(
 		tgbotapi.BotCommand{Command: "add", Description: "Add an expense: /add <desc> <nominal> <category> [@account] [date]"},
-		tgbotapi.BotCommand{Command: "today", Description: "Today's expenses"},
-		tgbotapi.BotCommand{Command: "recent", Description: "Last 10 expenses"},
+		tgbotapi.BotCommand{Command: "today", Description: "Today's expenses (add \"me\" for only yours)"},
+		tgbotapi.BotCommand{Command: "recent", Description: "Last 10 expenses (add \"me\" for only yours)"},
 		tgbotapi.BotCommand{Command: "left", Description: "Living budget left and per-day allowance"},
 		tgbotapi.BotCommand{Command: "pockets", Description: "Pocket balances"},
-		tgbotapi.BotCommand{Command: "summary", Description: "This month by category"},
+		tgbotapi.BotCommand{Command: "summary", Description: "This month by category (add \"me\" for only yours)"},
 		tgbotapi.BotCommand{Command: "budget", Description: "Cumulative budget progress"},
 	)); err != nil {
 		log.Printf("[Run] set commands: %v", err)
