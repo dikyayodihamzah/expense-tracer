@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dikyayodihamzah/expense-tracer/internal/expense"
+	"github.com/dikyayodihamzah/expense-tracer/internal/model"
 )
 
 func TestFormatLeft(t *testing.T) {
@@ -61,5 +62,22 @@ func TestFormatRecent(t *testing.T) {
 	}
 	if out := expense.FormatRecent(nil, 5); !strings.Contains(out, "No expenses") {
 		t.Errorf("empty: %s", out)
+	}
+}
+
+func TestByPerson_AndRecentTag(t *testing.T) {
+	rows := [][]any{
+		{"ts", "06/01/2027", "January", "Eating Out", "warteg", "16000", "Cash", "Diky"},
+		{"ts", "07/01/2027", "January", "Shopping", "tote", "90000", "Nikah Card", "Wife"},
+	}
+	if got := expense.ByPerson(rows, ""); len(got) != 2 {
+		t.Errorf("household view must keep all rows, got %d", len(got))
+	}
+	wife := expense.ByPerson(rows, model.PersonWife)
+	if len(wife) != 1 || wife[0][4] != "tote" {
+		t.Errorf("wife rows = %v", wife)
+	}
+	if out := expense.FormatRecent(rows, 5); !strings.Contains(out, "tote · Rp 90.000 · Wife") {
+		t.Errorf("person tag missing:\n%s", out)
 	}
 }

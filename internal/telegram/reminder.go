@@ -12,10 +12,10 @@ var wib = time.FixedZone("WIB", 7*60*60)
 
 const monthEndChecklist = `📝 *Month-end checklist*
 
-1. Budgeting: fill the Sisa balances (BRI, Jago, Cash) and Utang
+1. Budgeting: fill the Sisa balances (BRI, Jago, Cash, Nikah Card) and Utang
 2. Move a positive Sisa to investment, or repay Backup
-3. Pocket tracker: reset BRI, Cash and GoPay Used (J4, J5, J8) to 0
-4. Pocket tracker: set next month's Opening Balances
+3. Transfers sheet: record any money moved between accounts by hand
+4. Pocket tracker: type next month's Opening Balances from the bank apps
 
 Use /pockets to see the current balances.`
 

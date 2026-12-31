@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"google.golang.org/api/option"
@@ -43,7 +41,23 @@ func BuildRow(e *model.Expense, now time.Time) []any {
 		string(e.Category),
 		e.Description,
 		e.Nominal,
+		string(accountOr(e.Account)),
+		string(personOr(e.Person)),
 	}
+}
+
+func accountOr(a model.Account) model.Account {
+	if a == "" {
+		return model.AccountJagoMain
+	}
+	return a
+}
+
+func personOr(p model.Person) model.Person {
+	if p == "" {
+		return model.PersonDiky
+	}
+	return p
 }
 
 // AppendExpense writes the row directly under the last non-empty cell of column A.
@@ -81,57 +95,8 @@ func NextRowRange(sheetName string, usedRows, cols int) string {
 	return fmt.Sprintf("%s!A%d:%s%d", sheetName, next, last, next)
 }
 
-// AddToCell adds amount to a typed-in total such as a pocket tracker "Used" cell
-// (cell in A1 notation, e.g. "Monthly Expense!J8"). It appends "+amount" to the
-// cell's formula instead of overwriting the total, so every addition stays visible
-// and can be corrected by hand.
-func (c *Client) AddToCell(ctx context.Context, cell string, amount int64) error {
-	resp, err := c.svc.Spreadsheets.Values.
-		Get(c.spreadsheetID, cell).
-		ValueRenderOption("FORMULA").
-		Context(ctx).
-		Do()
-	if err != nil {
-		return fmt.Errorf("read %s: %w", cell, err)
-	}
-	var cur any
-	if len(resp.Values) > 0 && len(resp.Values[0]) > 0 {
-		cur = resp.Values[0][0]
-	}
-	vr := &sheetsapi.ValueRange{Values: [][]any{{AppendAmount(cur, amount)}}}
-	if _, err := c.svc.Spreadsheets.Values.
-		Update(c.spreadsheetID, cell, vr).
-		ValueInputOption("USER_ENTERED").
-		Context(ctx).
-		Do(); err != nil {
-		return fmt.Errorf("write %s: %w", cell, err)
-	}
-	return nil
-}
-
-// AppendAmount returns the formula for cur plus amount: "=8000" for an empty cell,
-// "=74479+8000" for a plain number and "=74479+3000+8000" for a formula.
-// Exported for unit testing without a live Sheets connection.
-func AppendAmount(cur any, amount int64) string {
-	switch v := cur.(type) {
-	case float64:
-		// FORMULA rendering returns plain numbers as float64; avoid exponent notation.
-		return fmt.Sprintf("=%s+%d", strconv.FormatFloat(v, 'f', -1, 64), amount)
-	case string:
-		v = strings.TrimSpace(v)
-		switch {
-		case v == "":
-		case strings.HasPrefix(v, "="):
-			return fmt.Sprintf("%s+%d", v, amount)
-		default:
-			return fmt.Sprintf("=%s+%d", v, amount)
-		}
-	}
-	return fmt.Sprintf("=%d", amount)
-}
-
 func (c *Client) ReadTransactions(ctx context.Context) ([][]any, error) {
-	readRange := c.sheetName + "!A2:F"
+	readRange := c.sheetName + "!A2:H"
 	resp, err := c.svc.Spreadsheets.Values.
 		Get(c.spreadsheetID, readRange).
 		Context(ctx).

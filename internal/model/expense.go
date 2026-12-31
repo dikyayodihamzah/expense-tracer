@@ -10,6 +10,7 @@ const (
 	CategoryTransportation Category = "Transportation"
 	CategoryShopping       Category = "Shopping"
 	CategoryPersonalCare   Category = "Personal Care"
+	CategoryHealth         Category = "Health"
 	CategoryDate           Category = "Date"
 	CategoryHobbiesLeisure Category = "Hobbies & Leisure"
 	CategoryGiftsDonation  Category = "Gifts & Donation"
@@ -27,6 +28,7 @@ var allCategories = []Category{
 	CategoryTransportation,
 	CategoryShopping,
 	CategoryPersonalCare,
+	CategoryHealth,
 	CategoryDate,
 	CategoryHobbiesLeisure,
 	CategoryGiftsDonation,
@@ -45,6 +47,7 @@ type Expense struct {
 	Description string
 	Nominal     int64
 	Account     Account // where it was paid from; empty means Jago Main
+	Person      Person  // whose expense it is; empty means Diky
 }
 
 // MatchCategory matches a string to a known Category, case-sensitive.

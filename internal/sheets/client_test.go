@@ -61,8 +61,15 @@ func TestBuildRow_FieldOrder(t *testing.T) {
 	now := time.Date(2026, 5, 14, 12, 0, 0, 0, time.Local)
 	row := sheets.BuildRow(e, now)
 
-	if len(row) != 6 {
-		t.Fatalf("expected 6 columns, got %d", len(row))
+	if len(row) != 8 {
+		t.Fatalf("expected 8 columns, got %d", len(row))
+	}
+	if row[6] != "Jago Main" || row[7] != "Diky" {
+		t.Errorf("empty account/person must default to Jago Main/Diky, got %v/%v", row[6], row[7])
+	}
+	e.Account, e.Person = model.AccountNikahCard, model.PersonWife
+	if r := sheets.BuildRow(e, now); r[6] != "Nikah Card" || r[7] != "Wife" {
+		t.Errorf("account/person columns: %v/%v", r[6], r[7])
 	}
 	if row[1] != "14/05/2026" {
 		t.Errorf("Date column mismatch: %v", row[1])
@@ -186,10 +193,10 @@ func TestAppendExpense_WritesBelowLastRow(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	}
-	if len(putPaths) != 2 || !strings.HasSuffix(putPaths[0], "A986:F986") {
+	if len(putPaths) != 2 || !strings.HasSuffix(putPaths[0], "A986:H986") {
 		t.Fatalf("first write should go to row 986, got %v", putPaths)
 	}
-	if !strings.HasSuffix(putPaths[1], "A987:F987") {
+	if !strings.HasSuffix(putPaths[1], "A987:H987") {
 		t.Errorf("second write should go to row 987, got %v", putPaths[1])
 	}
 }
@@ -212,55 +219,6 @@ func TestAppendExpense_WriteError(t *testing.T) {
 	})
 	c, _ := sheets.New(context.Background(), mockClient(handler), "test-id", "Sheet1")
 	if err := c.AppendExpense(context.Background(), &model.Expense{}); err == nil {
-		t.Error("expected error")
-	}
-}
-
-func TestAppendAmount(t *testing.T) {
-	tests := []struct {
-		cur  any
-		want string
-	}{
-		{nil, "=8000"},
-		{"", "=8000"},
-		{float64(74479), "=74479+8000"},
-		{float64(1588876), "=1588876+8000"},
-		{"=74479+3000", "=74479+3000+8000"},
-	}
-	for _, tt := range tests {
-		if got := sheets.AppendAmount(tt.cur, 8000); got != tt.want {
-			t.Errorf("AppendAmount(%v) = %q, want %q", tt.cur, got, tt.want)
-		}
-	}
-}
-
-func TestAddToCell(t *testing.T) {
-	var put map[string]any
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			if r.URL.Query().Get("valueRenderOption") != "FORMULA" {
-				t.Errorf("must read the formula, not the value: %s", r.URL.RawQuery)
-			}
-			writeJSON(w, map[string]any{"values": []any{[]any{"=74479+3000"}}})
-			return
-		}
-		json.NewDecoder(r.Body).Decode(&put)
-		writeJSON(w, map[string]any{"spreadsheetId": "test-id"})
-	})
-	c, _ := sheets.New(context.Background(), mockClient(handler), "test-id", "Sheet1")
-	if err := c.AddToCell(context.Background(), "Monthly Expense!J8", 8000); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	vals, _ := put["values"].([]any)
-	if len(vals) != 1 || vals[0].([]any)[0] != "=74479+3000+8000" {
-		t.Errorf("wrote %v", put["values"])
-	}
-}
-
-func TestAddToCell_ReadError(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { errResponse(w) })
-	c, _ := sheets.New(context.Background(), mockClient(handler), "test-id", "Sheet1")
-	if err := c.AddToCell(context.Background(), "Monthly Expense!J8", 8000); err == nil {
 		t.Error("expected error")
 	}
 }

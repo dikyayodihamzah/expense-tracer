@@ -15,6 +15,7 @@ const (
 	AccountBills       Account = "Bills"
 	AccountEducation   Account = "Education"
 	AccountOrthodental Account = "Orthodental"
+	AccountNikahCard   Account = "Nikah Card"
 )
 
 var allAccounts = []Account{
@@ -26,6 +27,7 @@ var allAccounts = []Account{
 	AccountBills,
 	AccountEducation,
 	AccountOrthodental,
+	AccountNikahCard,
 }
 
 // AllAccounts returns a copy of the fixed account list.
@@ -50,20 +52,16 @@ func MatchAccount(s string) (Account, bool) {
 	return AccountJagoMain, false
 }
 
-// Pocket returns the account whose budget pays for the category: Jago Main for
-// daily living, a dedicated pocket for the rest, or "" when none (Investment).
-func (c Category) Pocket() Account {
-	switch c {
-	case CategoryDate:
-		return AccountDate
-	case CategoryHousing, CategoryRecurringBills:
-		return AccountBills
-	case CategoryEducation:
-		return AccountEducation
-	case CategoryOrthodental:
-		return AccountOrthodental
-	case CategoryInvestment:
-		return ""
-	}
-	return AccountJagoMain
-}
+// Person is who an expense belongs to.
+type Person string
+
+const (
+	PersonDiky  Person = "Diky"
+	PersonWife  Person = "Wife"
+	PersonJoint Person = "Joint"
+)
+
+var allPersons = []Person{PersonDiky, PersonWife, PersonJoint}
+
+// AllPersons returns a copy of the fixed person list.
+func AllPersons() []Person { return append([]Person(nil), allPersons...) }

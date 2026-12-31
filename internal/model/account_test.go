@@ -19,6 +19,7 @@ func TestMatchAccount(t *testing.T) {
 		{"jago", model.AccountJagoMain, true},
 		{" bri ", model.AccountBRI, true},
 		{"date", model.AccountDate, true},
+		{"nikahcard", model.AccountNikahCard, true},
 		{"", model.AccountJagoMain, false},
 		{"dana", model.AccountJagoMain, false},
 	}
@@ -30,20 +31,8 @@ func TestMatchAccount(t *testing.T) {
 	}
 }
 
-func TestCategoryPocket(t *testing.T) {
-	tests := map[model.Category]model.Account{
-		model.CategoryEatingOut:      model.AccountJagoMain,
-		model.CategoryTransportation: model.AccountJagoMain,
-		model.CategoryDate:           model.AccountDate,
-		model.CategoryHousing:        model.AccountBills,
-		model.CategoryRecurringBills: model.AccountBills,
-		model.CategoryEducation:      model.AccountEducation,
-		model.CategoryOrthodental:    model.AccountOrthodental,
-		model.CategoryInvestment:     "",
-	}
-	for c, want := range tests {
-		if got := c.Pocket(); got != want {
-			t.Errorf("%s.Pocket() = %q, want %q", c, got, want)
-		}
+func TestMatchCategory_Health(t *testing.T) {
+	if got := model.MatchCategory("health"); got != model.CategoryHealth {
+		t.Errorf("MatchCategory(health) = %q", got)
 	}
 }

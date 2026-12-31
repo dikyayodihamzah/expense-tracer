@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dikyayodihamzah/expense-tracer/internal/model"
 	"github.com/dikyayodihamzah/expense-tracer/internal/pkg/utils"
 )
 
@@ -39,6 +40,21 @@ func FormatLeft(rows [][]any, now time.Time) string {
 		utils.FormatNominal(left/daysLeft), daysLeft, pace)
 }
 
+// ByPerson keeps the transaction rows of one person (column H); "" keeps all rows,
+// the household view.
+func ByPerson(rows [][]any, person model.Person) [][]any {
+	if person == "" {
+		return rows
+	}
+	var out [][]any
+	for _, row := range rows {
+		if p, _ := cell(row, 7).(string); p == string(person) {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
 // FormatRecent lists the last n transaction rows, newest first.
 func FormatRecent(rows [][]any, n int) string {
 	if len(rows) > n {
@@ -55,7 +71,11 @@ func FormatRecent(rows [][]any, n int) string {
 		if len(date) >= 5 {
 			date = date[:5] // DD/MM
 		}
-		lines = append(lines, fmt.Sprintf("• %s · %s · %s · Rp %s", date, category, desc, utils.FormatNominal(nom)))
+		who := ""
+		if p, _ := cell(row, 7).(string); p != "" {
+			who = " · " + p
+		}
+		lines = append(lines, fmt.Sprintf("• %s · %s · %s · Rp %s%s", date, category, desc, utils.FormatNominal(nom), who))
 	}
 	if len(lines) == 0 {
 		return "No expenses recorded yet."
